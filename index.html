@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stanley Park — Top Sights & Kid-Friendly Map</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<style>
+  :root{
+    --ink:#1c2b22;
+    --bark:#2f4a3a;
+    --moss:#52735f;
+    --mist:#eef3ee;
+    --paper:#faf8f3;
+    --gold:#d6a022;
+    --blue:#2f6fb0;
+    --orange:#d9742d;
+    --line:#d8dcd4;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;font-family:'Helvetica Neue',Arial,sans-serif;color:var(--ink);background:var(--paper);}
+  #app{display:flex;flex-direction:column;height:100%;}
+
+  header{
+    padding:14px 18px 12px;
+    background:var(--bark);
+    color:var(--mist);
+    border-bottom:3px solid var(--gold);
+  }
+  header h1{
+    margin:0;
+    font-family:Georgia, 'Times New Roman', serif;
+    font-size:19px;
+    font-weight:600;
+    letter-spacing:0.2px;
+  }
+  header p{
+    margin:4px 0 0;
+    font-size:12px;
+    color:#c9d6cc;
+  }
+
+  #legend{
+    display:flex;
+    flex-wrap:wrap;
+    gap:14px;
+    padding:10px 18px;
+    background:var(--mist);
+    border-bottom:1px solid var(--line);
+    font-size:12px;
+  }
+  .legend-item{display:flex;align-items:center;gap:6px;white-space:nowrap;}
+  .swatch{width:14px;height:14px;border-radius:50%;display:inline-block;border:2px solid rgba(0,0,0,0.25);}
+  .swatch.star{border-radius:0;clip-path:polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);}
+
+  #map{flex:1;min-height:0;}
+
+  .leaflet-popup-content{font-size:13px;line-height:1.4;min-width:200px;}
+  .popup-title{font-weight:700;font-size:14px;margin-bottom:2px;}
+  .popup-rank{font-size:11px;text-transform:uppercase;letter-spacing:0.4px;font-weight:700;margin-bottom:4px;}
+  .popup-rank.gold{color:#a87914;}
+  .popup-rank.blue{color:var(--blue);}
+  .popup-rank.orange{color:var(--orange);}
+  .popup-rating{font-size:12px;color:#555;margin-bottom:4px;}
+  .popup-note{font-size:12px;color:#333;}
+
+  .pin-label{
+    font-size:10px;
+    font-weight:700;
+    color:white;
+    text-align:center;
+    line-height:1;
+    pointer-events:none;
+  }
+
+  footer{
+    padding:7px 18px;
+    font-size:11px;
+    color:#6b6b6b;
+    background:var(--mist);
+    border-top:1px solid var(--line);
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Stanley Park, Vancouver — Top Sights &amp; Kid-Friendly Map</h1>
+    <p>★ Star = Top 15 overall &nbsp;&nbsp;|&nbsp;&nbsp; ● Circle = Top 10 for toddlers &amp; kids &nbsp;&nbsp;|&nbsp;&nbsp; Yellow = on both lists</p>
+  </header>
+  <div id="legend">
+    <div class="legend-item"><span class="swatch star" style="background:var(--gold);"></span> Overlap (both lists)</div>
+    <div class="legend-item"><span class="swatch" style="background:var(--blue);"></span> Top 15 overall only</div>
+    <div class="legend-item"><span class="swatch" style="background:var(--orange);"></span> Top 10 kids only</div>
+  </div>
+  <div id="map"></div>
+  <footer>Tap any marker for details · Ratings via Google Places</footer>
+</div>
+
+<script>
+const COLORS = { overlap: '#d6a022', overall: '#2f6fb0', kids: '#d9742d' };
+
+// ---- Top 15 overall (BLUE, unless also in kids list -> overlap handled separately) ----
+const overallOnly = [
+  {name:"Stanley Park Seawall", rank:1, rating:4.9, lat:49.2973989, lng:-123.1568667, note:"The iconic 8.8 km waterfront path circling the whole park."},
+  {name:"Stanley Park (overall)", rank:2, rating:4.8, lat:49.3042584, lng:-123.1442523, note:"49k+ reviews. Forest trails, beaches, gardens — the whole park."},
+  {name:"Hallelujah Point", rank:3, rating:4.8, lat:49.2982882, lng:-123.1197673, note:"Skyline & harbor views, marks the seawall's starting point."},
+  {name:"Prospect Point Lookout", rank:4, rating:4.8, lat:49.3135967, lng:-123.1423234, note:"Best harbor views, cafe, ice cream, seaplane watching."},
+  {name:"Vancouver Seawall (English Bay)", rank:5, rating:4.8, lat:49.2960965, lng:-123.1279796, note:"Scenic shaded stretch toward the suspension bridge."},
+  {name:"Siwash Rock", rank:7, rating:4.7, lat:49.3086623, lng:-123.1560351, note:"Iconic sea stack landmark, great sunsets."},
+  {name:"Stanley Park Rose Garden", rank:8, rating:4.7, lat:49.2987748, lng:-123.1354643, note:"Lush rose garden, beautiful in bloom season."},
+  {name:"Third Beach", rank:9, rating:4.7, lat:49.3040486, lng:-123.1568, note:"Best of the park's three beaches, famous sunsets."},
+  {name:"Brockton Point Lighthouse", rank:10, rating:4.6, lat:49.30082, lng:-123.117067, note:"Historic lighthouse with North Shore views."},
+  {name:"Ceperley Park Playground", rank:15, rating:4.5, lat:49.2940548, lng:-123.1486891, note:"Family-friendly park with a classic fire-truck structure."}
+];
+
+// ---- Top 10 kids-only (ORANGE) ----
+const kidsOnly = [
+  {name:"Second Beach Swimming Pool", rank:4, lat:49.2953039, lng:-123.1515088, note:"Outdoor pool with a dedicated toddler slide plus kids' and adult slides."},
+  {name:"Stanley Park Horse-Drawn Tours", rank:5, lat:49.2976024, lng:-123.131672, note:"Easy 1-hour carriage ride past landmarks — great for little legs."},
+  {name:"Rose Garden Playground", rank:7, lat:49.2981985, lng:-123.1345085, note:"Small, quiet playground, good for younger toddlers."},
+  {name:"Stanley Park Playground (Pipeline Rd)", rank:10, lat:49.3017611, lng:-123.1325293, note:"Convenient playground right by the Aquarium, swings & monkey bars."}
+];
+
+// ---- Overlap: on BOTH lists (GOLD/YELLOW) ----
+const overlap = [
+  {name:"Vancouver Aquarium", overallRank:13, kidsRank:1, rating:4.5, lat:49.3004876, lng:-123.1308774, note:"Otters, sharks, jellyfish — Stanley Park's top indoor draw."},
+  {name:"Stanley Park Playground (2nd Beach)", overallRank:11, kidsRank:2, rating:4.6, lat:49.2952504, lng:-123.1499445, note:"Slides & swings for all ages, sand surface, next to the pool."},
+  {name:"Stanley Park Ecology Nature House", overallRank:12, kidsRank:9, rating:4.7, lat:49.2944073, lng:-123.1379144, note:"Wildlife exhibits on Lost Lagoon (open weekends)."},
+  {name:"Totem Poles", overallRank:14, kidsRank:6, rating:4.5, lat:49.2992464, lng:-123.1208492, note:"Iconic totem display, easy stop with a picnic meadow nearby."},
+  {name:"Lost Lagoon", overallRank:6, kidsRank:8, rating:4.7, lat:49.2957867, lng:-123.1413965, note:"Flat, stroller-friendly loop with ducks & geese."}
+];
+
+const map = L.map('map', { zoomControl: true }).setView([49.3010, -123.1400], 14);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+function starIcon(color, label){
+  return L.divIcon({
+    className: '',
+    html: `
+      <div style="position:relative;width:34px;height:34px;">
+        <svg width="34" height="34" viewBox="0 0 34 34">
+          <polygon points="17,1 21,12 33,12 23,19 27,31 17,24 7,31 11,19 1,12 13,12"
+            fill="${color}" stroke="#1c2b22" stroke-width="1.2"/>
+        </svg>
+        <div class="pin-label" style="position:absolute;top:10px;left:0;width:34px;">${label}</div>
+      </div>`,
+    iconSize: [34,34],
+    iconAnchor: [17,28],
+    popupAnchor: [0,-26]
+  });
+}
+
+function circleIcon(color, label){
+  return L.divIcon({
+    className: '',
+    html: `
+      <div style="position:relative;width:28px;height:28px;">
+        <div style="width:28px;height:28px;border-radius:50%;background:${color};
+          border:2px solid #1c2b22;box-shadow:0 1px 3px rgba(0,0,0,0.4);"></div>
+        <div class="pin-label" style="position:absolute;top:6px;left:0;width:28px;">${label}</div>
+      </div>`,
+    iconSize: [28,28],
+    iconAnchor: [14,14],
+    popupAnchor: [0,-14]
+  });
+}
+
+// Overall-only -> blue stars
+overallOnly.forEach(p => {
+  const marker = L.marker([p.lat, p.lng], { icon: starIcon(COLORS.overall, '#'+p.rank) }).addTo(map);
+  marker.bindPopup(`
+    <div class="popup-title">★ ${p.name}</div>
+    <div class="popup-rank blue">Overall #${p.rank}</div>
+    <div class="popup-rating">${p.rating}★ rating</div>
+    <div class="popup-note">${p.note}</div>
+  `);
+});
+
+// Kids-only -> orange circles
+kidsOnly.forEach(p => {
+  const marker = L.marker([p.lat, p.lng], { icon: circleIcon(COLORS.kids, p.rank) }).addTo(map);
+  marker.bindPopup(`
+    <div class="popup-title">● ${p.name}</div>
+    <div class="popup-rank orange">Kids pick #${p.rank}</div>
+    <div class="popup-note">${p.note}</div>
+  `);
+});
+
+// Overlap -> gold/yellow star (shown as star since most are also strong overall sights)
+overlap.forEach(p => {
+  const marker = L.marker([p.lat, p.lng], { icon: starIcon(COLORS.overlap, '★') }).addTo(map);
+  marker.bindPopup(`
+    <div class="popup-title">★● ${p.name}</div>
+    <div class="popup-rank gold">Overall #${p.overallRank} &amp; Kids #${p.kidsRank}</div>
+    <div class="popup-rating">${p.rating}★ rating</div>
+    <div class="popup-note">${p.note}</div>
+  `);
+});
+
+// Fit bounds to all markers
+const allCoords = [...overallOnly, ...kidsOnly, ...overlap].map(p => [p.lat, p.lng]);
+map.fitBounds(allCoords, { padding: [30, 30] });
+</script>
+</body>
+</html>
